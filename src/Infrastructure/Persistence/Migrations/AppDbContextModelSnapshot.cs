@@ -1105,13 +1105,13 @@ namespace Sportner.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ConversationId");
-
                     b.HasIndex("CreatedAt");
 
                     b.HasIndex("ReplyToMessageId");
 
                     b.HasIndex("SenderUserId");
+
+                    b.HasIndex("ConversationId", "CreatedAt", "Id");
 
                     b.ToTable("Messages");
                 });

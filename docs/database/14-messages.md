@@ -69,9 +69,10 @@ Messages are never physically deleted to preserve conversation history and reply
 # Indexes
 
 - PK(id)
-- INDEX(conversation_id)
+- INDEX(conversation_id, created_at, id) — conversation message reads are ordered by created_at
 - INDEX(sender_user_id)
 - INDEX(created_at)
+- INDEX(reply_to_message_id) — EF's foreign-key index
 
 ---
 

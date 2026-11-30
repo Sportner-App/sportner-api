@@ -395,7 +395,7 @@ internal static class ModelBuilderExtensions
         modelBuilder.Entity<ConversationMember>().HasIndex(entity => entity.UserId);
         modelBuilder.Entity<ConversationMember>().HasIndex(entity => entity.Role);
 
-        modelBuilder.Entity<Message>().HasIndex(entity => entity.ConversationId);
+        modelBuilder.Entity<Message>().HasIndex(entity => new { entity.ConversationId, entity.CreatedAt, entity.Id });
         modelBuilder.Entity<Message>().HasIndex(entity => entity.SenderUserId);
         modelBuilder.Entity<Message>().HasIndex(entity => entity.CreatedAt);
 

@@ -24,6 +24,11 @@ public static class SeedingExtension
             .GetRequiredService<ILoggerFactory>()
             .CreateLogger("Sportner.DatabaseMigration");
 
+        // Npgsql'in varsayılan 30 sn komut süresi, CREATE INDEX CONCURRENTLY gibi
+        // büyük tablolarda uzun süren migration adımlarını keser ve API açılışta
+        // çöker. Yalnızca bu kapsamdaki bağlam etkilenir; istek sorguları 30 sn kalır.
+        db.Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
+
         logger.LogInformation("Applying pending EF Core migrations...");
         await db.Database.MigrateAsync();
         logger.LogInformation("Database migrations are up to date.");
