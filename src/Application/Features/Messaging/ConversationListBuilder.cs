@@ -48,58 +48,61 @@ internal static class ConversationListBuilder
             utcNow,
             cancellationToken);
 
-        var messageRows = await dbContext.Messages.AsNoTracking()
-            .Where(message => conversationIds.Contains(message.ConversationId))
-            .OrderByDescending(message => message.CreatedAt)
-            .Select(message => new
-            {
-                message.ConversationId,
-                message.CreatedAt,
-                Preview = message.Content ?? message.MediaMimeType
-            })
+        // (ConversationId, UserId) is unique on ConversationMembers, so joining the viewer's
+        // own row yields at most one row per conversation (no duplicate counting).
+        var lastMessageRows = await (
+                from member in dbContext.ConversationMembers.AsNoTracking()
+                where member.UserId == viewerUserId
+                    && member.LeftAt == null
+                    && conversationIds.Contains(member.ConversationId)
+                select new
+                {
+                    member.ConversationId,
+                    Last = dbContext.Messages
+                        .Where(message =>
+                            message.ConversationId == member.ConversationId
+                            && (member.ClearedAt == null || message.CreatedAt > member.ClearedAt))
+                        .OrderByDescending(message => message.CreatedAt)
+                        .ThenByDescending(message => message.Id)
+                        .Select(message => new
+                        {
+                            message.CreatedAt,
+                            Preview = message.Content ?? message.MediaMimeType
+                        })
+                        .FirstOrDefault()
+                })
             .ToListAsync(cancellationToken);
 
-        var visibleMessageRows = messageRows
-            .Where(message =>
-            {
-                membershipByConversation.TryGetValue(message.ConversationId, out var membership);
-                return membership.ClearedAt is null || message.CreatedAt > membership.ClearedAt;
-            })
-            .ToList();
-
-        var lastMessageAtById = visibleMessageRows
-            .GroupBy(message => message.ConversationId)
-            .ToDictionary(group => group.Key, group => group.First().CreatedAt);
-
-        var previewById = visibleMessageRows
-            .GroupBy(message => message.ConversationId)
-            .ToDictionary(group => group.Key, group => group.First().Preview);
-
-        var unreadCounts = new Dictionary<Guid, int>();
-        foreach (var conversationId in conversationIds)
+        var lastMessageAtById = new Dictionary<Guid, DateTimeOffset>();
+        var previewById = new Dictionary<Guid, string?>();
+        foreach (var row in lastMessageRows)
         {
-            membershipByConversation.TryGetValue(conversationId, out var membership);
-            var lastReadAt = membership.LastReadAt;
-            var clearedAt = membership.ClearedAt;
-
-            var unreadQuery = dbContext.Messages.AsNoTracking()
-                .Where(message =>
-                    message.ConversationId == conversationId
-                    && message.SenderUserId != viewerUserId);
-
-            if (clearedAt is not null)
+            if (row.Last is null)
             {
-                unreadQuery = unreadQuery.Where(message => message.CreatedAt > clearedAt);
+                continue;
             }
 
-            if (lastReadAt is not null)
-            {
-                unreadQuery = unreadQuery.Where(message => message.CreatedAt > lastReadAt);
-            }
-
-            var count = await unreadQuery.CountAsync(cancellationToken);
-            unreadCounts[conversationId] = Math.Min(count, UnreadCap);
+            lastMessageAtById[row.ConversationId] = row.Last.CreatedAt;
+            previewById[row.ConversationId] = row.Last.Preview;
         }
+
+        var unreadRows = await (
+                from message in dbContext.Messages.AsNoTracking()
+                join member in dbContext.ConversationMembers.AsNoTracking()
+                    on message.ConversationId equals member.ConversationId
+                where member.UserId == viewerUserId
+                    && member.LeftAt == null
+                    && conversationIds.Contains(message.ConversationId)
+                    && message.SenderUserId != viewerUserId
+                    && (member.ClearedAt == null || message.CreatedAt > member.ClearedAt)
+                    && (member.LastReadAt == null || message.CreatedAt > member.LastReadAt)
+                group message by message.ConversationId into grouped
+                select new { ConversationId = grouped.Key, Count = grouped.Count() })
+            .ToListAsync(cancellationToken);
+
+        var unreadCounts = unreadRows.ToDictionary(
+            row => row.ConversationId,
+            row => Math.Min(row.Count, UnreadCap));
 
         var peerRows = await (
                 from member in dbContext.ConversationMembers.AsNoTracking()
