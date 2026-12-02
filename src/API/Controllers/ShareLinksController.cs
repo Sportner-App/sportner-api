@@ -24,7 +24,7 @@ public sealed class ShareLinksController : ControllerBase
         var iosStoreUrl = _configuration["AppLinks:IosStoreUrl"]
             ?? "https://apps.apple.com/tr/search?term=Sportner";
         var androidStoreUrl = _configuration["AppLinks:AndroidStoreUrl"]
-            ?? "https://play.google.com/store/search?q=Sportner&c=apps";
+            ?? "https://play.google.com/store/apps/details?id=com.yagizerdenler.sportner";
 
         var encoder = HtmlEncoder.Default;
         var html = $$"""
