@@ -6,10 +6,19 @@ namespace Sportner.API.Extensions.Localization;
 
 public static class LocalizationExtension
 {
+    /// <summary>
+    /// Nötr kodlar (<c>en</c>, <c>tr</c>) bilerek listede: .NET'in üst kültüre
+    /// düşmesi özelden genele çalışır (<c>en-GB</c> → <c>en</c>), tersi değil.
+    /// Yalnızca <c>en-US</c> desteklenirken <c>Accept-Language: en</c> gönderen
+    /// bir istemci hiçbir şeye eşleşmiyor ve sessizce varsayılan Türkçeye
+    /// düşüyordu. Mobil uygulama tam kodu gönderiyor, bu yüzden onu etkilemiyordu.
+    /// </summary>
     private static readonly List<CultureInfo> SupportedCultures =
     [
         new CultureInfo("en-US"),
-        new CultureInfo("tr-TR")
+        new CultureInfo("en"),
+        new CultureInfo("tr-TR"),
+        new CultureInfo("tr")
     ];
 
     private static readonly List<CultureInfo> SupportedDataCultures =
