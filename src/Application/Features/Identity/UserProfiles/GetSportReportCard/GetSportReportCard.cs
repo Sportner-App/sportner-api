@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Sportner.Application.Abstractions.Authentication;
 using Sportner.Application.Abstractions.Messaging;
 using Sportner.Application.Abstractions.Persistence;
+using Sportner.Application.Common.Localization;
 using Sportner.Application.Common.Results;
 using Sportner.Domain.Common.Enums;
 
@@ -91,6 +92,7 @@ internal sealed class GetSportReportCardQueryHandler
                     @event.Id,
                     @event.DurationMinutes,
                     sport.Name,
+                    sport.NameEn,
                     sport.Slug
                 })
             .ToListAsync(cancellationToken);
@@ -121,7 +123,12 @@ internal sealed class GetSportReportCardQueryHandler
             _dbContext, request.UserId, cancellationToken);
 
         var topSports = played
-            .GroupBy(item => new { item.Name, item.Slug })
+            // Satirlar bellekte: Resolve cagrisi SQL'e cevrilmek zorunda degil.
+            .GroupBy(item => new
+            {
+                Name = CatalogLocalization.Resolve(item.Name, item.NameEn),
+                item.Slug
+            })
             .Select(group => new SportReportCardSportResponse(
                 group.Key.Name,
                 group.Key.Slug,

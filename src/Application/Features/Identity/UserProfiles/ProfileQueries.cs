@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Sportner.Application.Abstractions.Persistence;
+using Sportner.Application.Common.Localization;
 using Sportner.Application.Common.Results;
 using Sportner.Application.Features.Social;
 using Sportner.Domain.Common.Enums;
@@ -24,18 +25,23 @@ internal static class ProfileQueries
     internal static async Task<IReadOnlyList<ProfileSportResponse>> GetSportsAsync(
         IApplicationDbContext dbContext,
         Guid userId,
-        CancellationToken cancellationToken) =>
-        await (from userSport in dbContext.UserSports.AsNoTracking()
+        CancellationToken cancellationToken)
+    {
+        // Resolve SQL'e cevrilemez; yakalanan bool sorgu parametresi olur.
+        var preferEnglish = CatalogLocalization.PreferEnglish;
+
+        return await (from userSport in dbContext.UserSports.AsNoTracking()
                join sport in dbContext.Sports.AsNoTracking() on userSport.SportId equals sport.Id
                where userSport.UserId == userId
                orderby userSport.IsPrimary descending, sport.DisplayOrder
                select new ProfileSportResponse(
                    sport.Id,
-                   sport.Name,
+                   preferEnglish && sport.NameEn != null ? sport.NameEn : sport.Name,
                    sport.Slug,
                    (short)userSport.SkillLevel,
                    userSport.IsPrimary))
             .ToListAsync(cancellationToken);
+    }
 
     internal static async Task<ProfileStatisticsResponse?> GetStatisticsAsync(
         IApplicationDbContext dbContext,
