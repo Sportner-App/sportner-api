@@ -132,7 +132,9 @@ public sealed class AdminAnnouncementAndUserTests
         var entry = await db.AdminAuditEntries.SingleAsync();
         entry.Action.Should().Be("announcement.send");
         entry.TargetType.Should().Be("announcement");
-        entry.Details.Should().Be("Başlık | şehir: tümü | spor: tümü | 2 kişi");
+        // Tür de denetim kaydına yazılıyor: hangi kanaldan gönderildiği
+        // sonradan denetlenebilmeli (kampanya mı, hizmet duyurusu mu).
+        entry.Details.Should().Be("Başlık | tür: Campaign | şehir: tümü | spor: tümü | 2 kişi");
 
         var second = await handler.Handle(new SendAnnouncementCommand("Başlık", "Mesaj", NotificationType.Campaign, null, null, 2), default);
         second.IsFailure.Should().BeTrue();
