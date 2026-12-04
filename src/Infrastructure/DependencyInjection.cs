@@ -217,13 +217,17 @@ public static class DependencyInjection
         // No Google Places key configured (local dev, or before billing is set
         // up) → fall back to Nominatim so address search still works, instead
         // of failing every lookup. Same shape as the email sender fallback.
+        // Key present → Google wrapped in ResilientPlaceProvider, which falls
+        // back to Nominatim per request when Google fails at runtime (rejected
+        // key, expired trial, quota), not just when the key is missing.
+        services.AddScoped<ResilientPlaceProvider>();
         services.AddScoped<IPlaceProvider>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<GooglePlacesOptions>>().Value;
 
             return string.IsNullOrWhiteSpace(options.ApiKey)
                 ? provider.GetRequiredService<NominatimPlaceProvider>()
-                : provider.GetRequiredService<GooglePlaceProvider>();
+                : provider.GetRequiredService<ResilientPlaceProvider>();
         });
 
         return services;
