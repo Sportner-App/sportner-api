@@ -33,19 +33,26 @@ internal static class AdminAnnouncementRules
     internal static bool IsValidBody(string? body) =>
         body?.Trim() is { Length: >= 1 and <= MaxBodyLength };
 
+    internal static bool IsValidType(NotificationType type) =>
+        type is NotificationType.Campaign or NotificationType.ServiceAnnouncement;
+
     /// <summary>
     /// Önizleme ve gönderim aynı alıcı kümesini kullanır: giriş yapabilen (aktif), test hesabı olmayan
-    /// ve duyuru bildirimine açıkça (push) izin vermiş kullanıcılar; isteğe bağlı şehir / spor süzgeciyle.
+    /// ve seçilen duyuru türüne (kampanya ya da hizmet duyurusu) açıkça (push) izin vermiş kullanıcılar; isteğe bağlı şehir / spor süzgeciyle.
     /// Tercih satırı olmayan kullanıcı "izin yok" sayılır.
     /// </summary>
-    internal static IQueryable<User> Recipients(IApplicationDbContext dbContext, string? city, Guid? sportId)
+    internal static IQueryable<User> Recipients(
+        IApplicationDbContext dbContext,
+        NotificationType notificationType,
+        string? city,
+        Guid? sportId)
     {
         var settings = dbContext.NotificationSettings;
         var query = dbContext.Users.AsNoTracking()
             .Where(user => user.Status == UserStatus.Active
                 && !user.IsTestAccount
                 && settings.Any(setting => setting.UserId == user.Id
-                    && setting.NotificationType == NotificationType.Announcement
+                    && setting.NotificationType == notificationType
                     && setting.PushEnabled));
 
         var cityVariants = CityVariants(city);
@@ -120,8 +127,12 @@ internal sealed class GetAnnouncementOptionsQueryHandler : IQueryHandler<GetAnno
     }
 }
 
-public sealed record PreviewAnnouncementQuery(string Title, string Body, string? City, Guid? SportId)
-    : IQuery<AnnouncementPreview>;
+public sealed record PreviewAnnouncementQuery(
+    string Title,
+    string Body,
+    NotificationType NotificationType,
+    string? City,
+    Guid? SportId) : IQuery<AnnouncementPreview>;
 
 public sealed class PreviewAnnouncementQueryValidator : AbstractValidator<PreviewAnnouncementQuery>
 {
@@ -130,6 +141,8 @@ public sealed class PreviewAnnouncementQueryValidator : AbstractValidator<Previe
         RuleFor(query => query.Title).Must(AdminAnnouncementRules.IsValidTitle)
             .WithMessage(_ => ErrorMessagesResource.Admin_InvalidAnnouncement);
         RuleFor(query => query.Body).Must(AdminAnnouncementRules.IsValidBody)
+            .WithMessage(_ => ErrorMessagesResource.Admin_InvalidAnnouncement);
+        RuleFor(query => query.NotificationType).Must(AdminAnnouncementRules.IsValidType)
             .WithMessage(_ => ErrorMessagesResource.Admin_InvalidAnnouncement);
     }
 }
@@ -144,7 +157,7 @@ internal sealed class PreviewAnnouncementQueryHandler : IQueryHandler<PreviewAnn
         PreviewAnnouncementQuery request,
         CancellationToken cancellationToken)
     {
-        var count = await AdminAnnouncementRules.Recipients(_dbContext, request.City, request.SportId)
+        var count = await AdminAnnouncementRules.Recipients(_dbContext, request.NotificationType, request.City, request.SportId)
             .CountAsync(cancellationToken);
         return Result<AnnouncementPreview>.Success(new AnnouncementPreview(count));
     }
@@ -153,6 +166,7 @@ internal sealed class PreviewAnnouncementQueryHandler : IQueryHandler<PreviewAnn
 public sealed record SendAnnouncementCommand(
     string Title,
     string Body,
+    NotificationType NotificationType,
     string? City,
     Guid? SportId,
     int ExpectedRecipientCount) : ICommand<AnnouncementSendResult>;
@@ -164,6 +178,8 @@ public sealed class SendAnnouncementCommandValidator : AbstractValidator<SendAnn
         RuleFor(command => command.Title).Must(AdminAnnouncementRules.IsValidTitle)
             .WithMessage(_ => ErrorMessagesResource.Admin_InvalidAnnouncement);
         RuleFor(command => command.Body).Must(AdminAnnouncementRules.IsValidBody)
+            .WithMessage(_ => ErrorMessagesResource.Admin_InvalidAnnouncement);
+        RuleFor(command => command.NotificationType).Must(AdminAnnouncementRules.IsValidType)
             .WithMessage(_ => ErrorMessagesResource.Admin_InvalidAnnouncement);
     }
 }
@@ -209,7 +225,7 @@ internal sealed class SendAnnouncementCommandHandler : ICommandHandler<SendAnnou
             return Result<AnnouncementSendResult>.Failure(AdminErrors.AnnouncementTooSoon);
         }
 
-        var recipientIds = await AdminAnnouncementRules.Recipients(_dbContext, request.City, request.SportId)
+        var recipientIds = await AdminAnnouncementRules.Recipients(_dbContext, request.NotificationType, request.City, request.SportId)
             .OrderBy(user => user.Id)
             .Select(user => user.Id)
             .ToListAsync(cancellationToken);
@@ -242,7 +258,7 @@ internal sealed class SendAnnouncementCommandHandler : ICommandHandler<SendAnnou
             AdminActions.AnnouncementSend,
             AdminActions.AnnouncementTarget,
             Guid.NewGuid(),
-            $"{title} | şehir: {city ?? "tümü"} | spor: {sportName ?? "tümü"} | {recipientIds.Count} kişi",
+            $"{title} | tür: {request.NotificationType} | şehir: {city ?? "tümü"} | spor: {sportName ?? "tümü"} | {recipientIds.Count} kişi",
             utcNow));
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -252,7 +268,7 @@ internal sealed class SendAnnouncementCommandHandler : ICommandHandler<SendAnnou
             {
                 await _publisher.PublishAsync(
                     recipientId,
-                    NotificationType.Announcement,
+                    request.NotificationType,
                     title,
                     body,
                     NotificationEntityType.System,

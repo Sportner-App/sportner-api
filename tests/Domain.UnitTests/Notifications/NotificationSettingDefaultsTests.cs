@@ -19,7 +19,7 @@ public class NotificationSettingDefaultsTests
     /// Kullanıcının açıkça izin vermesi gereken (opt-in) türler. Tanıtım içeren
     /// duyurular izinsiz gönderilmez, bu yüzden varsayılan olarak tamamen kapalı.
     /// </summary>
-    private static readonly NotificationType[] OptInTypes = [NotificationType.Announcement];
+    private static readonly NotificationType[] OptInTypes = [NotificationType.Campaign];
 
     public static TheoryData<NotificationType> AllTypes()
     {
@@ -59,9 +59,9 @@ public class NotificationSettingDefaultsTests
     }
 
     [Fact]
-    public void CreateDefault_AnnouncementIsOptIn()
+    public void CreateDefault_CampaignIsOptIn()
     {
-        var setting = NotificationSetting.CreateDefault(Guid.NewGuid(), NotificationType.Announcement, Now);
+        var setting = NotificationSetting.CreateDefault(Guid.NewGuid(), NotificationType.Campaign, Now);
 
         setting.PushEnabled.Should().BeFalse();
         setting.InAppEnabled.Should().BeFalse();

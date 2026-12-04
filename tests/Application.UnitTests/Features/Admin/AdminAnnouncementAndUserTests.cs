@@ -39,7 +39,7 @@ public sealed class AdminAnnouncementAndUserTests
     }
 
     private NotificationSetting OptIn(User user) =>
-        NotificationSetting.Create(user.Id, NotificationType.Announcement, false, true, false, _time.GetUtcNow());
+        NotificationSetting.Create(user.Id, NotificationType.Campaign, false, true, false, _time.GetUtcNow());
 
     private static PreviewAnnouncementQueryHandler PreviewHandler(Sportner.Infrastructure.Persistence.AppDbContext db) => new(db);
 
@@ -61,10 +61,10 @@ public sealed class AdminAnnouncementAndUserTests
         db.Users.AddRange(ok, noRow, optedOut, test, banned);
         db.NotificationSettings.AddRange(
             OptIn(ok), OptIn(test), OptIn(banned),
-            NotificationSetting.Create(optedOut.Id, NotificationType.Announcement, false, false, false, _time.GetUtcNow()));
+            NotificationSetting.Create(optedOut.Id, NotificationType.Campaign, false, false, false, _time.GetUtcNow()));
         await db.SaveChangesAsync();
 
-        var result = await PreviewHandler(db).Handle(new PreviewAnnouncementQuery("t", "b", null, null), default);
+        var result = await PreviewHandler(db).Handle(new PreviewAnnouncementQuery("t", "b", NotificationType.Campaign, null, null), default);
 
         result.Value.RecipientCount.Should().Be(1);
     }
@@ -82,9 +82,9 @@ public sealed class AdminAnnouncementAndUserTests
         await db.SaveChangesAsync();
         var handler = PreviewHandler(db);
 
-        (await handler.Handle(new PreviewAnnouncementQuery("t", "b", "Ankara", null), default)).Value.RecipientCount.Should().Be(2);
-        (await handler.Handle(new PreviewAnnouncementQuery("t", "b", null, football), default)).Value.RecipientCount.Should().Be(2);
-        (await handler.Handle(new PreviewAnnouncementQuery("t", "b", "ankara", football), default)).Value.RecipientCount.Should().Be(1);
+        (await handler.Handle(new PreviewAnnouncementQuery("t", "b", NotificationType.Campaign, "Ankara", null), default)).Value.RecipientCount.Should().Be(2);
+        (await handler.Handle(new PreviewAnnouncementQuery("t", "b", NotificationType.Campaign, null, football), default)).Value.RecipientCount.Should().Be(2);
+        (await handler.Handle(new PreviewAnnouncementQuery("t", "b", NotificationType.Campaign, "ankara", football), default)).Value.RecipientCount.Should().Be(1);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class AdminAnnouncementAndUserTests
         var publisher = new Mock<INotificationPublisher>();
 
         var result = await SendHandler(db, admin.Id, publisher)
-            .Handle(new SendAnnouncementCommand("Başlık", "Mesaj", null, null, 5), default);
+            .Handle(new SendAnnouncementCommand("Başlık", "Mesaj", NotificationType.Campaign, null, null, 5), default);
 
         result.IsFailure.Should().BeTrue();
         result.Errors[0].Code.Should().Be("Admin.AnnouncementAudienceChanged");
@@ -122,24 +122,24 @@ public sealed class AdminAnnouncementAndUserTests
         var publisher = new Mock<INotificationPublisher>();
         var handler = SendHandler(db, admin.Id, publisher);
 
-        var first = await handler.Handle(new SendAnnouncementCommand(" Başlık ", "Mesaj", null, null, 2), default);
+        var first = await handler.Handle(new SendAnnouncementCommand(" Başlık ", "Mesaj", NotificationType.Campaign, null, null, 2), default);
 
         first.IsSuccess.Should().BeTrue();
         first.Value.SentCount.Should().Be(2);
         publisher.Verify(p => p.PublishAsync(
-            It.IsIn(one.Id, two.Id), NotificationType.Announcement, "Başlık", "Mesaj",
+            It.IsIn(one.Id, two.Id), NotificationType.Campaign, "Başlık", "Mesaj",
             NotificationEntityType.System, null, null, It.IsAny<CancellationToken>()), Times.Exactly(2));
         var entry = await db.AdminAuditEntries.SingleAsync();
         entry.Action.Should().Be("announcement.send");
         entry.TargetType.Should().Be("announcement");
         entry.Details.Should().Be("Başlık | şehir: tümü | spor: tümü | 2 kişi");
 
-        var second = await handler.Handle(new SendAnnouncementCommand("Başlık", "Mesaj", null, null, 2), default);
+        var second = await handler.Handle(new SendAnnouncementCommand("Başlık", "Mesaj", NotificationType.Campaign, null, null, 2), default);
         second.IsFailure.Should().BeTrue();
         second.Errors[0].Code.Should().Be("Admin.AnnouncementTooSoon");
 
         _time.Advance(TimeSpan.FromMinutes(6));
-        (await handler.Handle(new SendAnnouncementCommand("Başlık", "Mesaj", null, null, 2), default))
+        (await handler.Handle(new SendAnnouncementCommand("Başlık", "Mesaj", NotificationType.Campaign, null, null, 2), default))
             .IsSuccess.Should().BeTrue();
     }
 
@@ -152,7 +152,7 @@ public sealed class AdminAnnouncementAndUserTests
         await db.SaveChangesAsync();
 
         var result = await SendHandler(db, admin.Id, new Mock<INotificationPublisher>())
-            .Handle(new SendAnnouncementCommand("t", "b", null, null, 0), default);
+            .Handle(new SendAnnouncementCommand("t", "b", NotificationType.Campaign, null, null, 0), default);
 
         result.Errors[0].Code.Should().Be("Admin.AnnouncementNoRecipients");
     }

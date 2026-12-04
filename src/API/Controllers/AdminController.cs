@@ -126,15 +126,17 @@ public sealed class AdminController : ApiControllerBase
     public async Task<IActionResult> PreviewAnnouncement(
         [FromBody] AnnouncementBody body,
         CancellationToken cancellationToken) =>
-        (await Sender.Send(new PreviewAnnouncementQuery(body.Title, body.Body, body.City, body.SportId), cancellationToken))
-            .ToActionResult();
+        (await Sender.Send(
+            new PreviewAnnouncementQuery(body.Title, body.Body, body.NotificationType, body.City, body.SportId),
+            cancellationToken)).ToActionResult();
 
     [HttpPost("announcements")]
     public async Task<IActionResult> SendAnnouncement(
         [FromBody] SendAnnouncementBody body,
         CancellationToken cancellationToken) =>
         (await Sender.Send(
-            new SendAnnouncementCommand(body.Title, body.Body, body.City, body.SportId, body.ExpectedRecipientCount),
+            new SendAnnouncementCommand(
+                body.Title, body.Body, body.NotificationType, body.City, body.SportId, body.ExpectedRecipientCount),
             cancellationToken)).ToActionResult();
 
     [HttpGet("reports")]
@@ -287,8 +289,10 @@ public sealed class AdminController : ApiControllerBase
 
     public sealed record ClubVisibilityBody(bool IsPublic);
 
-    public sealed record AnnouncementBody(string Title, string Body, string? City, Guid? SportId);
+    public sealed record AnnouncementBody(
+        string Title, string Body, NotificationType NotificationType, string? City, Guid? SportId);
 
     public sealed record SendAnnouncementBody(
-        string Title, string Body, string? City, Guid? SportId, int ExpectedRecipientCount);
+        string Title, string Body, NotificationType NotificationType, string? City, Guid? SportId,
+        int ExpectedRecipientCount);
 }

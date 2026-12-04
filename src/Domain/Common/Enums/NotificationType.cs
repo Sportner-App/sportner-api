@@ -53,6 +53,9 @@ public enum NotificationType : short
     MonthlyRecapReady = 48,
     YearlyRecapReady = 49,
 
-    /// <summary>Yönetici duyurusu; tanıtım içerebildiği için varsayılan kapalıdır, yalnızca açıkça izin verenlere gider.</summary>
-    Announcement = 50
+    /// <summary>Tanıtım/kampanya duyurusu; varsayılan kapalıdır, yalnızca açıkça izin verenlere gider.</summary>
+    Campaign = 50,
+
+    /// <summary>Hizmet duyurusu (bakım, kesinti, kural değişikliği, önemli ürün duyurusu); tanıtım değildir, varsayılan açıktır.</summary>
+    ServiceAnnouncement = 51
 }

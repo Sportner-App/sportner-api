@@ -230,8 +230,12 @@ public class NotificationSetting : AggregateRoot
             NotificationType.DistrictCrowned => (true, true, false),
             NotificationType.MonthlyRecapReady => (true, true, false),
             NotificationType.YearlyRecapReady => (true, true, false),
-            // Duyuru tanıtım içerebilir: kullanıcı açıkça izin vermedikçe hiçbir kanaldan gitmez.
-            NotificationType.Announcement => (false, false, false),
+            // Kampanya tanıtım içerir: kullanıcı açıkça izin vermedikçe hiçbir kanaldan gitmez.
+            // Apple App Store 4.5.4 gereği bu varsayılan açılmamalı.
+            NotificationType.Campaign => (false, false, false),
+            // Hizmet duyurusu tanıtım değildir (bakım, kesinti, kural değişikliği), diğer
+            // işlemsel bildirimler gibi varsayılan açık.
+            NotificationType.ServiceAnnouncement => (true, true, false),
             _ => throw new DomainException("Notification type is unsupported.")
         };
     }
